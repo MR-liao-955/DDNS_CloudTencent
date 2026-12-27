@@ -120,6 +120,31 @@ bool tencentcloud_decode_record_list_filter(string src, cloudTencent_dnspod *dns
                     DEBUG_PRINT("AAAA record ID: %llu\n", (unsigned long long)record_id.id);
                     dnspod->record_ipv6.push_back(record_id);
                 }
+
+            }
+
+            // TXT 记录: 先按 "Name" 匹配 _acme-challenge.<子域>, 再校验 "Type" 为 TXT。
+            // 注意: 走到这里时 fourth 仍指向 "Type" 节点(A/AAAA 分支复用过),
+            //       必须先重新取 "Name" 和 acme_name 比较。
+            FUNC_JSON_CHECK(tretap_CJson_GetObjectItem(domain, "Name"), fourth);
+            if(fourth->type == tretap_CJson_String
+                && fourth->valuestring
+                && strcmp(fourth->valuestring, dnspod->acme_name.c_str()) == 0)
+            {
+                FUNC_JSON_CHECK(tretap_CJson_GetObjectItem(domain, "Type"), fourth);
+                if(strcmp(fourth->valuestring, "TXT") == 0){
+                    record_id.id = 0;
+                    record_id.value.clear();
+                    record_id.type = "TXT";
+                    FUNC_JSON_CHECK(tretap_CJson_GetObjectItem(domain, "Value"), fifth);
+                    record_id.value = fifth->valuestring;
+                    DEBUG_PRINT("TXT record: %s\n", record_id.value.c_str());
+
+                    FUNC_JSON_CHECK(tretap_CJson_GetObjectItem(domain, "RecordId"), fifth);
+                    record_id.id = static_cast<uint64_t>(fifth->valuedouble);
+                    DEBUG_PRINT("TXT record ID: %llu\n", (unsigned long long)record_id.id);
+                    dnspod->record_TXT = record_id;
+                }
             }
         }
     }
@@ -131,6 +156,8 @@ bool tencentcloud_decode_record_list_filter(string src, cloudTencent_dnspod *dns
     for(auto& record : dnspod->record_ipv6){
         DEBUG_PRINT("type: %s, recordid: %llu, value: %s\n", record.type.c_str(), (unsigned long long)record.id, record.value.c_str());
     }
+
+    DEBUG_PRINT("type: %s, recordid: %llu, value: %s\n", dnspod->record_TXT.type.c_str(), (unsigned long long)dnspod->record_TXT.id, dnspod->record_TXT.value.c_str());
 
     tretap_CJson_Delete(root);
     root = NULL;

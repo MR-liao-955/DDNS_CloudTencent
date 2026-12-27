@@ -26,11 +26,11 @@ public:
     string ip_ddns_modify;
     string ip_local;
 
-    bool valid_ipwan = false;
+    bool local_ip_is_wan = false;
     // 根据子类的类型来确定用何种ip
     void check_local_ip();
 
-    int match_wanip_with_localip();
+    int match_wanip_need_modify();
 
 
 

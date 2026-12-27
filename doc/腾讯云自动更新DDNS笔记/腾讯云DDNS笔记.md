@@ -297,3 +297,61 @@ make install
 
   > 参考地址: https://www.mebi.me/1766
 
+
+### ssl 证书申请
+
+> 通过 certbot 申请 let's encrypt 证书
+
+- 使用 snap 安装 certbot
+  ```bash
+  sudo snap install --classic certbot
+
+  sudo ln -s /snap/bin/certbot /usr/bin/certbot
+
+  ```
+
+- 手动申请证书进行测试
+  ```bash
+  # 执行命令
+  sudo certbot certonly \
+    --manual \
+    --preferred-challenges dns \
+    -d server.dearl.top
+
+  # 需要在域名解析手动添加一个 TXT 记录。
+  参考如下
+  _acme-challenge.server
+  TXT
+  默认
+  MbSqsemRHGAL6N03662rTFddAmp8J6iJTiiMQWD7GVQ
+
+
+  # 几个重要路径:
+  证书存放路径: /etc/letsencrypt/live/server.dearl.top/fullchain.pem
+
+  私钥路径: /etc/letsencrypt/live/server.dearl.top/privkey.pem
+
+  程序路径 /usr/bin/certbot  (软连接)
+  root@dearl-server:/usr/bin# ll certbot
+  lrwxrwxrwx 1 root root 17 Nov  8 22:12 certbot -> /snap/bin/certbot*
+
+
+  ```
+
+
+- 整体思路
+  ```bash
+  1. certbot 自动检查是否需要更新证书。
+  2. 如果需要更新，它会启用 Auth Hook,调用我们写的脚本。
+  3. 脚本中将 TXT 环境变量写入到 DDNS 的配置文件中，
+  4. 脚本调用 DDNS 程序， DDNS 程序需要判断是否 TXT 要更新。
+    DDNS 程序的代码需要修改，新增 TXT 判断
+  5. 脚本中使用 dig 命令检查 TXT (非本地缓存) 是否为对应值。
+  6. 如果是对应值就 Auth Hook 返回，并继续执行 certbot
+  7. certbot 如果更新成功那就行。。
+
+  ```
+
+
+
+

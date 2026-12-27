@@ -1,6 +1,9 @@
-key=u05EJIC1kLqBJE9wYyDG6i7KKSOEzazQ;
-keyid=AKIDthIiyV1UrESWRAlRAzpW5Tn7VwGWq6FE;
+key=kLlGd4RcjxCKK9pKhtvnTzRiWDi066123;
+keyid=AKIDnHlCg7OUZkngNuLckgPyKUSba12321;
 domain_name=dearl.top;
-domain_subname=video;
-check_ip_url_ipv4=https://ip.3322.net/;
-check_ip_url_ipv6=https://myip.ipip.net/s;
+domain_subname=server;
+#check_ip_url_ipv4=https://ip.3322.net/;
+#check_ip_url_ipv6=https://myip.ipip.net/s;
+certbot_txt_acme=server;
+certbot_txt_record=MbSqsemRHGAL6N03662rTFddAmp8J6iJTiiMQWD7GVQmanbo;
+

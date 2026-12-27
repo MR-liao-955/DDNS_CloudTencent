@@ -279,9 +279,9 @@ bool cloudTencent_dnspod::dnspod_domain_list()
  * @doc: https://cloud.tencent.com/document/product/1427/56166
  * @data: 2026/10/3
  * @author: DearL - Arthur
- *
+ * @used: 获取 TXT 解析记录,用于 ACME 验证, 通过 certbot 申请 let's encrypt 证书使用。
 */
-bool cloudTencent_dnspod::dnspod_record_list()
+bool cloudTencent_dnspod::dnspod_record_list_with_Keyword(string record_type, string keyword)
 {
     string payload;
     struct curl_slist *headers = NULL;
@@ -289,13 +289,8 @@ bool cloudTencent_dnspod::dnspod_record_list()
     string request_action = "DescribeRecordList";
 
     string url = "https://" TENCENT_REQUEST_URL;
-    if  (g_file_config.domain_subname.empty()){
 
-        payload = "{\"Domain\": \"" + g_file_config.domain_name + "\"}";
-    }else{
-
-        payload = "{\"Domain\": \"" + g_file_config.domain_name + "\", \"SubDomain\": \"" + g_file_config.domain_subname + "\"}";
-    }
+    payload = "{\"Domain\": \"" + g_file_config.domain_name + "\", \"RecordType\": \"" + record_type + "\", \"Keyword\": \"" + keyword + "\"}";
 
     DEBUG_PRINT("payload:[%s]\n", payload.data());
     // 生成 authorization 用于请求头
@@ -307,7 +302,7 @@ bool cloudTencent_dnspod::dnspod_record_list()
 
     DEBUG_PRINT("done !\n");
 
-    return true;
+    return tencentcloud_decode_record_list_filter(response, this);
 }
 
 
@@ -439,7 +434,7 @@ int cloudTencent_dnspod::dnspod_record_modify(ip_type_t ip_type, string ip_addr)
         payload 所需参数
         -------------------------------
         Domain -- String
-        RecordType  -- String  比如 "A"    "AAAA"
+        RecordType  -- String  比如 "A"    "AAAA" "CNAME" "TXT"
         RecordLine  -- String  比如 "默认"
         Value       -- String
         RecordId    -- Integer
@@ -484,13 +479,22 @@ int cloudTencent_dnspod::dnspod_record_modify(ip_type_t ip_type, string ip_addr)
  * @param ip_type: IP 类型
  * @return: 0 表示成功，非 0 表示失败
  * @status: TODO::未完成！！！ 此接口暂时不启用。
+ * @doc: https://cloud.tencent.com/document/product/1427/112177
  */
-int cloudTencent_dnspod::dnspod_record_TXT_modify(ip_type_t ip_type, string ip_addr)
+int cloudTencent_dnspod::dnspod_record_TXT_modify(uint64_t record_id, string record_name, string txt_val)
 {
     string payload;
     struct curl_slist *headers = NULL;
 
     string request_action = "ModifyTXTRecord";
+
+    /*
+    参考
+    _acme-challenge.server
+    TXT
+    默认
+    MbSqsemRHGAL6N03662rTFddAmp8J6iJTiiMQWD7GVQ
+    */
 
     /*
         payload 所需参数
@@ -500,22 +504,56 @@ int cloudTencent_dnspod::dnspod_record_TXT_modify(ip_type_t ip_type, string ip_a
         4. RecordId -- Integer
         SubDomain -- String
     */
-    std::vector<record_list_t>&  record = (ip_type == CLASS_IPV6) ? record_ipv6 : record_ipv4;
-   if(record.empty()){
-       DEBUG_PRINT("record is empty, record id not found ~~\n");
-       return _RETURN_FAIL;
-    }
-
     string url = "https://" TENCENT_REQUEST_URL;
-    if  (g_file_config.domain_subname.empty())
-        payload = "{\"Domain\": \"" + g_file_config.domain_name + "\"}";
-    else
-        payload = "{\"Domain\": \"" + g_file_config.domain_name
-                    + "\", \"SubDomain\": \"" + g_file_config.domain_subname
-                    + "\", \"Value\": \"" +  ip_addr
-                    + "\", \"RecordLine\": \"默认"
-                    + "\", \"RecordId\": " +  to_string(record[0].id)
-                    + "}";
+
+    payload = "{\"Domain\": \"" + g_file_config.domain_name
+                + "\", \"SubDomain\": \"" + record_name
+                + "\", \"Value\": \"" +  txt_val
+                + "\", \"RecordLine\": \"默认"
+                + "\", \"RecordId\": " +  to_string(record_id)
+                + "}";
+
+    DEBUG_PRINT("payload:[%s]\n", payload.data());
+    generate_http_authorization("POST",payload);
+
+    generate_http_header(&headers, request_action);
+
+    string response = curl_request(url.data(), "POST", payload.data(), 2, headers, (curl_cb )record_info_write_cb);
+
+    DEBUG_PRINT("done !\n");
+
+    return _RETURN_SUCC;
+}
+
+
+/**
+ * @brief: 添加 TXT 记录 CreateTXTRecord
+ * @param record_name: 记录子域名, 如 _acme-challenge.video
+ * @param txt_val: TXT 记录值
+ * @return: 0 表示成功, 非 0 表示失败
+ * @doc: DNSPod 文档中心 -> 记录相关接口 -> 添加TXT记录 (CreateTXTRecord)
+ */
+int cloudTencent_dnspod::dnspod_record_TXT_create(string record_name, string txt_val)
+{
+    string payload;
+    struct curl_slist *headers = NULL;
+
+    string request_action = "CreateTXTRecord";
+
+    /*
+        payload 所需参数
+        1. Domain -- String
+        2. SubDomain -- String
+        3. Value -- String
+        4. RecordLine -- String
+    */
+    string url = "https://" TENCENT_REQUEST_URL;
+
+    payload = "{\"Domain\": \"" + g_file_config.domain_name
+                + "\", \"SubDomain\": \"" + record_name
+                + "\", \"Value\": \"" +  txt_val
+                + "\", \"RecordLine\": \"默认"
+                + "\"}";
 
     DEBUG_PRINT("payload:[%s]\n", payload.data());
     generate_http_authorization("POST",payload);

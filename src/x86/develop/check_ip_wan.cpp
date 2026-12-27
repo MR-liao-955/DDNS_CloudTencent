@@ -78,6 +78,9 @@ void _IPv4::check_nat_wan_ip()
 {
     string resp;
     struct curl_slist *headers = NULL;
+    if (g_file_config.check_ip_url_ipv4.empty()){
+        return;
+    }
     const char * url = g_file_config.check_ip_url_ipv4.c_str();
 
     headers = curl_slist_append(headers, ": ");
@@ -90,8 +93,11 @@ void _IPv6::check_nat_wan_ip()
 {
     string resp;
     struct curl_slist *headers = NULL;
-    const char * url = g_file_config.check_ip_url_ipv6.c_str();
+    if (g_file_config.check_ip_url_ipv6.empty()){
+        return;
+    }
 
+    const char * url = g_file_config.check_ip_url_ipv6.c_str();
     headers = curl_slist_append(headers, ": ");
     resp = curl_request(url, "GET", NULL, 2, headers, (curl_cb )check_wan_ip_handle_cb);
     decode_ipwan(this, resp);
@@ -102,13 +108,24 @@ void _IPv6::check_nat_wan_ip()
 /*
     @brief: 检查公网 IP 是否和 local ip 有任何一位匹配的。
 */
-int Ipaddress:: match_wanip_with_localip()
+int Ipaddress:: match_wanip_need_modify()
 {
     DEBUG_PRINT("Entry !\n");
 #if 1
     DEBUG_PRINT("ip_wan:[%s] !\n", ip_wan.data());
     DEBUG_PRINT("ip_local:[%s] !\n", ip_local.data());
-    if (valid_ipwan == true && ip_wan == ip_local){
+
+    // if ((ip_local.empty() == false) && (ip_wan == ip_local))
+    if ((ip_local.empty() == false) && (this->ip_domain == ip_local))
+    {
+        DEBUG_PRINT("ip_wan == ip_local, no need modify !\n");
+        return _RETURN_FAIL;
+    }
+
+    this->class_type_ip == CLASS_IPV4 ? DEBUG_PRINT("IPv4\n") : DEBUG_PRINT("IPv6\n");
+
+    // if (local_ip_is_wan == true && ip_wan == ip_local){
+    if (local_ip_is_wan == true && (ip_local.empty() == false)){    // no need check ip_wan
         // 本机IP是公网
         ip_ddns_modify = ip_local;
         return _RETURN_SUCC;
@@ -229,26 +246,26 @@ void Ipaddress::check_local_ip()
         }
         if (ifa->ifa_addr->sa_family == AF_INET && class_type_ip == CLASS_IPV4) // check it is IP4
         {
-            if (this->valid_ipwan) continue;
+            if (this->local_ip_is_wan) continue;
             tmpAddrPtr = &((struct sockaddr_in *)ifa->ifa_addr)->sin_addr;
             inet_ntop(AF_INET, tmpAddrPtr, addressBuffer, INET_ADDRSTRLEN);
             // memcpy(addressBuffer, "223.5.5.8", strlen("223.5.5.5"));        // 测试用
             DEBUG_PRINT("IPv4[%s] Address %s\n", ifa->ifa_name, addressBuffer);
-            this->valid_ipwan = ip_valid(addressBuffer);
-            DEBUG_PRINT("IPv4 wan ? %s\n", this->valid_ipwan ? "yes":"no");
+            this->local_ip_is_wan = ip_valid(addressBuffer);
+            DEBUG_PRINT("IPv4 wan ? %s\n", this->local_ip_is_wan ? "yes":"no");
 
         }
         else if (ifa->ifa_addr->sa_family == AF_INET6 && class_type_ip == CLASS_IPV6) // check it is IP6
         {
-            if (this->valid_ipwan) continue;
+            if (this->local_ip_is_wan) continue;
             tmpAddrPtr = &((struct sockaddr_in6 *)ifa->ifa_addr)->sin6_addr;
             inet_ntop(AF_INET6, tmpAddrPtr, addressBuffer, INET6_ADDRSTRLEN);
             // memcpy(addressBuffer,"2408:8256:f180:58f:22f:f3ff:fe3f:8a4", strlen("2408:8256:f180:58f:22f:f3ff:fe3f:8a4")); // 测试用
             DEBUG_PRINT("IPv6[%s] Address %s\n", ifa->ifa_name, addressBuffer);
-            this->valid_ipwan = ip_valid(addressBuffer);
-            DEBUG_PRINT("IPv6 wan ? %s\n", this->valid_ipwan  ? "yes":"no");
+            this->local_ip_is_wan = ip_valid(addressBuffer);
+            DEBUG_PRINT("IPv6 wan ? %s\n", this->local_ip_is_wan  ? "yes":"no");
         }
-        if (this->valid_ipwan)
+        if (this->local_ip_is_wan)
         {
             this->ip_local = addressBuffer;  // tip: string类型这里的赋值是深拷贝，所以不会有问题。即使 addressBuffer 是局部变量。
             DEBUG_PRINT("ip_local: %s\n", this->ip_local.data());
@@ -271,6 +288,7 @@ void check_demo_http_check()
     ip_v4.check_local_ip();
     ip_v6.check_local_ip();
 
+    // 其实没必要检查 nat_wan_ip
     ip_v4.check_nat_wan_ip();
     ip_v6.check_nat_wan_ip();
 

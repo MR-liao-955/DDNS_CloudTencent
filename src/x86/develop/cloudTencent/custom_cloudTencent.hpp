@@ -39,13 +39,16 @@ public:
 
     uint64_t domain_id;
     string domain_grade;
+    string acme_name;
+    record_list_t record_TXT;
 
-    int dnspod_record_TXT_modify(ip_type_t ip_type, string ip_addr);
+    int dnspod_record_TXT_modify(uint64_t record_id, string record_name, string txt_val);
+    int dnspod_record_TXT_create(string record_name, string txt_val);
     int dnspod_record_modify(ip_type_t ip_type, string ip_addr);
     bool dnspod_domain_list();
-    bool dnspod_record_list();
     bool dnspod_record_line_list();
     bool dnspod_record_list_filter();
+    bool dnspod_record_list_with_Keyword(string record_type, string keyword);
     bool dnspod_record_delete(string domain, uint32_t record_id);   //
     void record_delete_remain_one(void);
 
